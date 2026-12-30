@@ -25,6 +25,7 @@ OutboxProcessor/
 ├── Publishing/             IEventPublisher and HTTP implementation
 ├── Security/               Connection string decryption
 └── Tenants/                Tenant model, leases and scheduler
+sql/                        Illustrative database scripts (see Database setup)
 ```
 
 ## Configuration
@@ -54,6 +55,17 @@ Tenant leases are claimed and released through an external endpoint, so the work
 3. After processing, the worker asks the endpoint to release the lease, reporting the number of events handled and whether processing failed. If the release fails, the lease expires on its own.
 
 > **Current implementation:** `Tenants/TenantScheduler.cs` does not yet call an external endpoint. It connects directly to the `Master` connection string and runs the `dbo.schedule_claim` and `dbo.schedule_release` stored procedures. Only event publishing (`Publishing/HttpEventPublisher.cs`) uses HTTP today. Moving leasing behind the endpoint is the intended design, and the endpoint and its configuration are not yet part of this sample.
+
+## Database setup
+
+Illustrative schema scripts are in [sql/](./sql/). Run them as follows:
+
+| Script | Run in | Purpose |
+|---|---|---|
+| [Scheduler.sql](./sql/Scheduler.sql) | The central scheduler database (the `Master` connection string) | Creates `dbo.tenant`, `dbo.tenant_schedule` and the `dbo.schedule_claim` and `dbo.schedule_release` procedures used for leasing. Also inserts 10 sample tenants. Run this first. |
+| [Outbox.sql](./sql/Outbox.sql) | Each tenant database (the database in each tenant's `connection_string`) | Creates `dbo.billing_outbox`, `dbo.event_type` and the `dbo.outbox_claim` and `dbo.outbox_apply_results` procedures used for claiming and publishing events. |
+
+The scripts are illustrative and are not production-ready. The sample tenant connection strings in the scheduler script are plain text, but the worker decrypts them with AES, so they must be encrypted with the `Encryption:Key` value before the worker can connect.
 
 ## Getting started
 
